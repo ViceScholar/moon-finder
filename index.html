@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#060810" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="description" content="Augmented Reality Moon Finder - Track and point directly at the Moon in real time with live phase simulation." />
+  <link rel="manifest" href="/manifest.json" />
+  <title>Lunar Sight • AR Moon Finder</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <div id="app">
+    <!-- Camera feed and AR canvas layer -->
+    <div class="viewport-container">
+      <div class="sky-fallback"></div>
+      <div class="celestial-grid"></div>
+      <video id="camera-feed" autoplay playsinline muted></video>
+      <canvas id="ar-canvas"></canvas>
+    </div>
+
+    <!-- Center Viewfinder Crosshair -->
+    <div class="viewfinder-crosshair" id="viewfinder">
+      <div class="center-dot"></div>
+    </div>
+
+    <!-- Perimeter Guidance Arrow -->
+    <div id="perimeter-arrow" style="opacity: 0;">
+      <div class="arrow-core"></div>
+    </div>
+
+    <!-- UI HUD Layer -->
+    <div class="hud-layer">
+      <!-- Top Bar: Telemetry & Toggles -->
+      <div class="hud-topbar">
+        <div class="hud-pill">
+          <div class="brand-title">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+            </svg>
+            <span>Lunar Sight</span>
+          </div>
+          <span style="color: var(--border-subtle)">|</span>
+          <div id="top-orientation-readout" style="font-family: var(--font-mono); font-size: 0.78rem; color: var(--text-secondary);">
+            000° N • 00°
+          </div>
+        </div>
+
+        <div class="hud-controls">
+          <!-- Quick Align / Target Snap button -->
+          <button id="btn-quick-align" class="btn-icon" title="Align View to Moon">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="10"></circle>
+              <line x1="22" y1="12" x2="18" y2="12"></line>
+              <line x1="6" y1="12" x2="2" y2="12"></line>
+              <line x1="12" y1="6" x2="12" y2="2"></line>
+              <line x1="12" y1="22" x2="12" y2="18"></line>
+            </svg>
+          </button>
+
+          <!-- Camera Toggle -->
+          <button id="btn-camera-toggle" class="btn-icon active" title="Toggle AR Camera">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="m22 8-6 4 6 4V8Z"></path>
+              <rect width="14" height="12" x="2" y="6" rx="2" ry="2"></rect>
+            </svg>
+          </button>
+
+          <!-- Switch / Flip Camera -->
+          <button id="btn-switch-camera" class="btn-icon" title="Switch to Rear/Front Camera">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M20 10c0-4.418-3.582-8-8-8s-8 3.582-8 8c0 2.21.896 4.21 2.343 5.657L4 18h6v-6l-2.243 2.243C6.671 13.157 6 11.657 6 10c0-3.314 2.686-6 6-6s6 2.686 6 6c0 1.657-.671 3.157-1.757 4.243l1.414 1.414C19.104 14.21 20 12.21 20 10Z"></path>
+              <circle cx="12" cy="10" r="3"></circle>
+            </svg>
+          </button>
+
+          <!-- Open on Phone / QR helper -->
+          <button id="btn-phone-connect" class="btn-icon" title="Test on Phone">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect>
+              <path d="M12 18h.01"></path>
+            </svg>
+          </button>
+        </div>
+      </div>
+
+      <!-- Turn / Guidance Banner -->
+      <div class="guidance-banner" id="guidance-banner">
+        <span id="guidance-text">Scanning Celestial Grid...</span>
+      </div>
+
+      <!-- Live Permissions Diagnostic Status Bar -->
+      <div class="permission-bar" id="hud-permission-bar">
+        <div class="perm-chip" id="chip-secure" title="Connection Security Status">
+          <span class="perm-dot"></span>
+          <span class="perm-label">HTTPS: Checking...</span>
+        </div>
+        <div class="perm-chip" id="chip-sensor" title="Motion & Compass Sensor Status">
+          <span class="perm-dot"></span>
+          <span class="perm-label">Compass: Checking...</span>
+        </div>
+        <div class="perm-chip" id="chip-camera" title="Camera Status">
+          <span class="perm-dot"></span>
+          <span class="perm-label">Camera: Ready</span>
+        </div>
+        <div class="perm-chip" id="chip-gps" title="GPS Location Status">
+          <span class="perm-dot"></span>
+          <span class="perm-label">GPS: Default</span>
+        </div>
+      </div>
+
+      <!-- Desktop Mode Helper -->
+      <div class="desktop-simulator-helper" id="desktop-helper">
+        🖱️ Desktop: Drag mouse or use Arrow Keys • Open on Phone for real AR
+      </div>
+
+      <!-- Bottom Telemetry Sheet -->
+      <div class="bottom-sheet">
+        <div class="sheet-header">
+          <div class="phase-highlight">
+            <div class="phase-badge-circle" id="phase-badge-icon">🌕</div>
+            <div class="phase-text-group">
+              <div class="phase-title" id="phase-name">Waxing Gibbous</div>
+              <div class="phase-sub" id="phase-fraction">78% Illuminated</div>
+            </div>
+          </div>
+          <div class="horizon-status-tag" id="horizon-tag">
+            Above Horizon
+          </div>
+        </div>
+
+        <div class="telemetry-grid">
+          <div class="telemetry-cell">
+            <span class="cell-label">Altitude</span>
+            <span class="cell-value" id="val-altitude">+34.2°</span>
+          </div>
+          <div class="telemetry-cell">
+            <span class="cell-label">Azimuth</span>
+            <span class="cell-value" id="val-azimuth">142° SE</span>
+          </div>
+          <div class="telemetry-cell">
+            <span class="cell-label">Distance</span>
+            <span class="cell-value" id="val-distance">384k <span class="cell-unit">km</span></span>
+          </div>
+          <div class="telemetry-cell">
+            <span class="cell-label">Separation</span>
+            <span class="cell-value" id="val-separation">--°</span>
+          </div>
+        </div>
+
+        <div class="rise-set-bar">
+          <div class="rise-set-item">
+            <span>🌅 Rise:</span>
+            <strong id="val-rise">--:--</strong>
+          </div>
+          <div class="rise-set-item">
+            <span>🌇 Set:</span>
+            <strong id="val-set">--:--</strong>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Onboarding & Calibration Modal -->
+    <div class="modal-backdrop" id="onboarding-modal">
+      <div class="modal-card">
+        <div class="modal-icon-glow">
+          🌙
+        </div>
+        <h2 class="modal-title">Live Moon Finder</h2>
+        <p class="modal-desc">
+          Points your camera directly at the Moon in real-time Augmented Reality.
+        </p>
+
+        <!-- Live Permission Requirements Checklist -->
+        <div class="permission-checklist">
+          <div class="perm-row">
+            <div class="perm-row-info">
+              <div class="perm-dot" id="modal-dot-secure"></div>
+              <div>
+                <div class="perm-row-title">Connection Security</div>
+                <div class="perm-row-sub" id="modal-status-secure">Checking HTTPS context...</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="perm-row">
+            <div class="perm-row-info">
+              <div class="perm-dot" id="modal-dot-sensor"></div>
+              <div>
+                <div class="perm-row-title">Motion & Compass Sensors</div>
+                <div class="perm-row-sub" id="modal-status-sensor">Required to track phone rotation</div>
+              </div>
+            </div>
+            <button class="perm-btn-request" id="btn-request-sensor">Allow</button>
+          </div>
+
+          <div class="perm-row">
+            <div class="perm-row-info">
+              <div class="perm-dot" id="modal-dot-camera"></div>
+              <div>
+                <div class="perm-row-title">Rear Camera Feed</div>
+                <div class="perm-row-sub" id="modal-status-camera">Required for AR overlay view</div>
+              </div>
+            </div>
+            <button class="perm-btn-request" id="btn-request-camera">Allow</button>
+          </div>
+
+          <div class="perm-row">
+            <div class="perm-row-info">
+              <div class="perm-dot" id="modal-dot-gps"></div>
+              <div>
+                <div class="perm-row-title">GPS Location</div>
+                <div class="perm-row-sub" id="modal-status-gps">Calculates Moon horizon coordinates</div>
+              </div>
+            </div>
+            <button class="perm-btn-request" id="btn-request-gps">Allow</button>
+          </div>
+        </div>
+
+        <button id="btn-start-scan" class="btn-primary">
+          Start AR Tracking
+        </button>
+      </div>
+    </div>
+
+    <!-- Phone Connect Modal (QR Code & IP link) -->
+    <div class="modal-backdrop hidden" id="phone-modal">
+      <div class="modal-card" style="max-width: 380px;">
+        <div class="modal-icon-glow">
+          📱
+        </div>
+        <h2 class="modal-title">Test On Your Phone</h2>
+        <p class="modal-desc" style="font-size: 0.88rem;">
+          To use real physical AR tracking with your phone's camera & compass, open this URL on your phone (must be on the same Wi-Fi):
+        </p>
+        <div id="phone-url-display" style="background: rgba(0,0,0,0.5); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 10px; font-family: var(--font-mono); font-size: 0.85rem; color: var(--blue-bright); word-break: break-all; margin-bottom: 12px;">
+          https://192.168.11.103:5173
+        </div>
+        <p style="font-size: 0.78rem; color: var(--text-secondary); margin-bottom: 16px;">
+          🔒 Note: Browsers require HTTPS for camera and compass. When opening on your phone, tap <em>"Advanced -> Proceed / Accept Certificate"</em> to continue.
+        </p>
+        <button id="btn-close-phone-modal" class="btn-primary" style="padding: 10px 24px; font-size: 0.9rem;">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
