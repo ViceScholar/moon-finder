@@ -30,7 +30,7 @@
 Clone the repository and install dependencies:
 
 ```bash
-git clone https://github.com/YOUR_USERNAME/moon-finder-ar.git
+git clone https://github.com/ViceScholar/moon-finder.git
 cd moon-finder-ar
 npm install
 ```
